@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { FaSignInAlt } from "react-icons/fa";
-
+import { signInWithEmailAndPassword } from "firebase/auth";
+import { auth } from "../firebase/firebase";
 const Login = ({ isLogin, setIsLogin }) => {
   //states
   const [userData, setUserData] = useState({
@@ -8,6 +9,7 @@ const Login = ({ isLogin, setIsLogin }) => {
     email: "",
     password: "",
   });
+  const [isLoading, setIsLoading] = useState(false);
 
   //helper functions
   const handleChangeUserData = (e) => {
@@ -20,11 +22,18 @@ const Login = ({ isLogin, setIsLogin }) => {
   };
 
   const handleAuth = async () => {
+    setIsLoading(true);
     //authentication logic will be here
     try {
-      alert("Registration Successful");
+      await signInWithEmailAndPassword(
+        auth,
+        userData?.email,
+        userData?.password,
+      );
     } catch (error) {
       console.log("Error during registration:", error);
+    } finally {
+      setIsLoading(false);
     }
   };
   return (
@@ -57,11 +66,17 @@ const Login = ({ isLogin, setIsLogin }) => {
             onClick={handleAuth}
             className="bg-[#01aa85] text-white font-bold w-full p-2 rounded-md flex items-center gap-2 justify-center"
           >
-            Login <FaSignInAlt />
+            {isLoading ? (
+              <>Processing...</>
+            ) : (
+              <>
+                Login <FaSignInAlt />
+              </>
+            )}
           </button>
         </div>
         <div className="mt-5 text-center text-gray-400 text-sm">
-          <button onClick={() => setIsLogin(!isLogin)}>
+          <button disabled={isLoading} onClick={() => setIsLogin(!isLogin)}>
             Already have an account? Sign In
           </button>
         </div>

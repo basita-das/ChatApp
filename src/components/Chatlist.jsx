@@ -4,12 +4,25 @@ import { RiMore2Fill } from "react-icons/ri";
 import SearchModal from "./SearchModal";
 import chatData from "../data/chats";
 import { formatTimestamp } from "../utils/formatTimestamp";
-
-const Chatlist = () => {
+import { auth, db, listenForChats } from "../firebase/firebase";
+import { doc, onSnapshot } from "firebase/firestore";
+const Chatlist = ({ setSelectedUser }) => {
   const [chats, setChats] = useState([]);
+  const [user, setUser] = useState(null);
 
   useEffect(() => {
-    setChats(chatData);
+    const userDocRef = doc(db, "users", auth?.currentUser?.uid);
+    const unsubscribe = onSnapshot(userDocRef, (doc) => {
+      setUser(doc.data());
+    });
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = listenForChats(setChats);
+    return () => {
+      unsubscribe();
+    };
   }, []);
 
   const sortedChats = useMemo(() => {
@@ -24,6 +37,11 @@ const Chatlist = () => {
       return bTimestamp - aTimestamp;
     });
   }, [chats]);
+
+  const startChat = (user) => {
+    setSelectedUser(user);
+  };
+
   return (
     <section className="relative lg:flex flex-col item-start justify-start bg-white h-[100vh] w-[100%] md:w-[600px]">
       <header className="flex items-center justify-between w-[100%] lg:border-b border-b-1 border-[#898989b9] p-4 sticky md:static top-0 z-[100] border-r border-[#9090902c]">
@@ -35,10 +53,10 @@ const Chatlist = () => {
           />
           <span>
             <h3 className="p-0 font-semibold text-[#2A3D39] md:text-[17px]">
-              {"Chatfrik User"}
+              {user?.fullName || "ChatFrik user"}
             </h3>
             <p className="p-0 font-light text-[#2A3D39] text-[15px]">
-              @chatfrik
+              @{user?.username || "chatfrik"}
             </p>
           </span>
         </main>
@@ -49,42 +67,51 @@ const Chatlist = () => {
       <div className="w-[100%] mt-[10px] px-5">
         <header className="flex items-center justify-between">
           <h3 className="text-[16px]">Messages ({chats?.length || 0})</h3>
-          <SearchModal />
+          <SearchModal startChat={startChat} />
         </header>
       </div>
 
       <main className="flex flex-col items-start mt-[1.5rem] pb-3 custom-scrollbar w-[100%] h-[100%]">
-        {sortedChats?.map((chat) => (
-          <button
-            key={chat?.id}
-            className="flex items-start justify-between w-[100%] border-b border-[#9090902c] px-5 pb-3 pt-3"
-          >
-            {chat?.users
-              ?.filter((user) => user?.email !== "baxo@mailinator.com")
-              ?.map((user) => (
-                <React.Fragment key={user.uid || user.email}>
-                  <div className="flex items-start gap-3">
-                    <img
-                      src={user?.image || defaultAvatar}
-                      className="h-[40px] w-[40px] rounded-full object-cover"
-                      alt=""
-                    />
-                    <span>
-                      <h2 className="p-0 font-semibold text-[#2A3d39] text-left text-[17px]">
-                        {user?.fullName || "ChatFrik User"}
-                      </h2>
-                      <p className="p-0 font-light text-[#2A3d39] text-left text-[14px]">
-                        {chat?.lastMessage}
-                      </p>
-                    </span>
-                  </div>
-                  <p className="p-0 font-regular text-gray-400 text-left text-[11px]">
-                    {formatTimestamp(chat?.lastMessageTimestamp)}
+        {sortedChats?.map((chat) => {
+          // Find the OTHER person
+          let recipient = chat?.users?.find(
+            (participant) => participant?.email !== auth?.currentUser?.email,
+          );
+
+          // FALLBACK: If you are chatting with yourself, the recipient is YOU
+          if (!recipient && chat?.users?.length > 0) {
+            recipient = chat.users[0];
+          }
+
+          if (!recipient) return null;
+
+          return (
+            <button
+              key={chat?.id}
+              onClick={() => startChat(recipient)} // Moved onClick to the whole button for better UX
+              className="flex items-start justify-between w-[100%] border-b border-[#9090902c] px-5 pb-3 pt-3 hover:bg-gray-50 transition-colors"
+            >
+              <div className="flex items-start gap-3">
+                <img
+                  src={recipient?.image || defaultAvatar}
+                  className="h-[40px] w-[40px] rounded-full object-cover"
+                  alt={recipient?.fullName}
+                />
+                <span>
+                  <h2 className="p-0 font-semibold text-[#2A3d39] text-left text-[17px]">
+                    {recipient?.fullName || "ChatFrik User"}
+                  </h2>
+                  <p className="p-0 font-light text-[#2A3d39] text-left text-[14px]">
+                    {chat?.lastMessage}
                   </p>
-                </React.Fragment>
-              ))}
-          </button>
-        ))}
+                </span>
+              </div>
+              <p className="p-0 font-regular text-gray-400 text-left text-[11px]">
+                {formatTimestamp(chat?.lastMessageTimestamp)}
+              </p>
+            </button>
+          );
+        })}
       </main>
     </section>
   );

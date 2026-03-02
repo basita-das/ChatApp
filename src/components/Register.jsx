@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { FaUserPlus } from "react-icons/fa";
 import { createUserWithEmailAndPassword } from "firebase/auth";
+import { doc, setDoc } from "firebase/firestore";
 import { auth, db } from "../firebase/firebase";
 
 const Register = ({ isLogin, setIsLogin }) => {
@@ -10,6 +11,7 @@ const Register = ({ isLogin, setIsLogin }) => {
     email: "",
     password: "",
   });
+  const [isLoading, setIsLoading] = useState(false);
 
   //helper functions
   const handleChangeUserData = (e) => {
@@ -22,6 +24,7 @@ const Register = ({ isLogin, setIsLogin }) => {
   };
 
   const handleAuth = async () => {
+    setIsLoading(true);
     //authentication logic will be here
     try {
       const userCredential = await createUserWithEmailAndPassword(
@@ -42,6 +45,8 @@ const Register = ({ isLogin, setIsLogin }) => {
       });
     } catch (error) {
       console.log("Error during registration:", error);
+    } finally {
+      setIsLoading(false);
     }
   };
   return (
@@ -78,10 +83,17 @@ const Register = ({ isLogin, setIsLogin }) => {
         </div>
         <div className="w-full">
           <button
+            disabled={isLoading}
             onClick={handleAuth}
             className="bg-[#01aa85] text-white font-bold w-full p-2 rounded-md flex items-center gap-2 justify-center"
           >
-            Register <FaUserPlus />
+            {isLoading ? (
+              <>Processing...</>
+            ) : (
+              <>
+                Register <FaUserPlus />
+              </>
+            )}
           </button>
         </div>
         <div className="mt-5 text-center text-gray-400 text-sm">
